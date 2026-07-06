@@ -45,3 +45,21 @@ Blueprints are registered in `app.py` with their prefixes: `songs_bp` → `/song
 `rate_song()` in `notification_service.py` never creates a notification, while `add_to_playlist()` does. Might be intentional (nobody's watching a rating happen) but worth confirming since both live in the same "notification" service.
 
 All ids are uuid strings, not incrementing ints. If you're testing endpoints by hand with curl, you need to query the db for real ids first — `1`, `2`, etc. won't exist.
+
+## Bug reproduction
+
+### Issue #1 — Listening streak resets on Sunday
+Steps: called update_listening_streak() with a Saturday listen then a Sunday listen (consecutive days).
+Observed: streak stayed at 1 instead of going to 2. the weekday()==6 check skips the increment specifically on Sundays.
+
+### Issue #4 — Rating a song produces no notification
+Steps: rated a friend's song via POST /songs/<id>/rate, checked their notifications before and after. compared against add_to_playlist(), which does notify.
+Observed: rating saved fine but notification count stayed at 0. create_notification() is only ever called from add_to_playlist() — rate_song() never wires it in at all, not a typo, just a missing step.
+
+### Issue #5 — Last song missing from playlist
+Steps: checked the playlist_entries table directly for a 7-song playlist, then hit GET /playlists/<id>/songs on the live app.
+Observed: db has 7 rows, api returned count: 6 and dropped the last one (position 7, "Free Throws"). songs[:-1] slice in get_playlist_songs() is chopping off the last song every time.
+
+## Adjacent issues noticed
+
+While reproducing Issue #4, calling add_to_playlist() on a fresh song hit a separate crash: `playlist.songs.append(song)` doesn't set the `position` column, which is NOT NULL on `playlist_entries` — not fixing it, just noting it's there.
