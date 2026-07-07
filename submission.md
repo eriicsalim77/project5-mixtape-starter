@@ -1,3 +1,25 @@
+## AI usage
+
+Used Claude Code inside VS Code for this project. Three specific ways it helped:
+
+### 1. Codebase orientation
+
+Before writing the codebase map, I had it read every file in routes/ and services/, plus app.py and models.py, and summarize what each file does and how requests flow through them. It also flagged three things on its own while reading: the songs[:-1] slice in get_playlist_songs() that contradicts its own docstring, the weekday()==6 special case in the streak logic, and rate_song() not notifying while add_to_playlist() does. I didn't take that at face value, I checked its claims against the actual code myself before trusting any of it. Two of those three turned into real bugs later.
+
+### 2. Bug reproduction
+
+For each bug I had it search the repo first for real issue descriptions instead of guessing (README, ISSUES.md, docs/, grep for keywords), and it told me straight when no full description existed anywhere. Then it proposed a reproduction grounded in the actual code and ran it for real, curl against a live flask server or an isolated python script matching the test fixtures. The moment that mattered most: it tried to reproduce Issue #3 (duplicate search results), found the sql join still fans out to 3 rows, but sqlalchemy 2.0's automatic dedup collapses it before search_songs() returns, so all 5 search tests passed. It stopped and told me the bug didn't reproduce instead of fixing something that wasn't broken. I swapped in Issue #4 after that.
+
+### 3. Bug fixes and RCAs
+
+For each confirmed bug, it read the exact function, found the one line or condition causing it, made the smallest possible change, then grepped the whole codebase for other callers or the same bug pattern so the fix wouldn't miss something coded around the bug. It re-ran the repro and the full test suite after each fix, then drafted the RCA in my voice for me to read before touching submission.md. I reviewed every diff before it committed anything.
+
+### Where I verified or overrode
+
+- Issue #5: read the one-line diff (songs[:-1] to songs) myself, easy to eyeball, approved as is.
+- Issue #1: picked this one to do next myself and checked the before/after streak numbers matched what the fix should do before saying commit.
+- Issue #4: made the call to swap Issue #3 out for #4 after it flagged the phantom bug, and read the generated notification text before approving.
+
 ## Codebase map
 
 ### File responsibilities
